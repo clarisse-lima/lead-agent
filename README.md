@@ -15,11 +15,22 @@ _(Two sentences. See [docs/scope.md](docs/scope.md).)_
 _(Diagram: lead → channel → agent loop → tools → database / human hand-off)_
 
 ## Run it locally
-```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env   # then add your ANTHROPIC_API_KEY
+Requires Python 3.12 and an [Anthropic API key](https://console.anthropic.com/).
+Commands are for Windows PowerShell, from the project folder.
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env   # first time only: it overwrites an existing .env
+notepad .env                  # replace your-key-here with your ANTHROPIC_API_KEY
 python step1_chat.py
+```
+
+If PowerShell blocks `Activate.ps1`, allow scripts for the current window only and try again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
 ## Design decisions
