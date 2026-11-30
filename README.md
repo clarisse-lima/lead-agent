@@ -112,6 +112,15 @@ The failed message and the fixed reply stay in the history so the next turn has 
 after a refusal or a rejected request, which could make every later call fail. If the hand-off
 can't be saved, the lead is not told that a person will reply.
 
+### Saving a lead: consent is checked in code
+`save_lead` stores name, service, urgency, preferred time and consent in a local `leads.jsonl`
+file, kept out of git. My code refuses to save unless `consent` is the boolean `true`, whatever
+the model asks. I rejected relying only on the prompt, because the model can make mistakes and
+this is personal data (LGPD).
+
+The check has a limit: the model is the one that reports consent. It stops a save marked as not
+consented, but only the evaluation can show whether the agent really asks before marking it.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
@@ -123,6 +132,9 @@ _(Be honest here.)_
   a set time (short for emergencies) it tells the lead that someone will still help them. This
   needs saved conversation state, a way to know a person replied and a scheduler.
 - Conversation history lives only in memory and is lost when the program closes.
+- The same lead can be saved more than once, and there is no way yet to delete a saved lead when
+  consent is withdrawn.
+- A hand-off keeps a summary of what the lead said even without consent to be contacted.
 
 ## How I built this
 I used Claude Code as a pair programmer. Design, scope, test cases and every decision in this
