@@ -128,6 +128,12 @@ failure doesn't create a duplicate. I rejected ignoring identical records: two d
 could send the same details, and a corrected detail would still add a second record. The file is
 rewritten through a temporary copy, so a crash can't leave it half written.
 
+### Withdrawn consent: delete at once
+When a lead withdraws consent, `delete_lead` removes the record of that conversation right away
+and leaves a note for the team with no personal data in it. I rejected only handing off to a
+person, because the data would stay saved until someone acted. The tool takes no arguments: my
+code supplies the conversation id, so nobody can ask the model to delete another person's record.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
@@ -141,7 +147,9 @@ _(Be honest here.)_
 - Conversation history lives only in memory and is lost when the program closes.
 - A person who closes the chat and comes back counts as a new lead: there is no phone number to
   recognize them yet.
-- There is no way yet to delete a saved lead when consent is withdrawn.
+- Deletion only covers the lead saved in the current chat. Older records need a person.
+- Hand-off summaries are not deleted automatically, and the chat history keeps what the lead said
+  until the program closes.
 - A hand-off keeps a summary of what the lead said even without consent to be contacted.
 
 ## How I built this
