@@ -97,16 +97,15 @@ HANDOFF_TO_HUMAN = {
 }
 
 
-def append_record(path: Path, fields: dict) -> None:
-    """Add one timestamped line to a log. Raises OSError if it cannot be written."""
-    record = {"created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **fields}
-    with path.open("a", encoding="utf-8") as log:
-        log.write(json.dumps(record, ensure_ascii=False) + "\n")
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def record_handoff(reason: str, summary: str) -> None:
-    """Append one hand-off to the log."""
-    append_record(HANDOFF_LOG, {"reason": reason, "summary": summary})
+    """Append one hand-off to the log. Raises OSError if it cannot be written."""
+    record = {"created_at": utc_now(), "reason": reason, "summary": summary}
+    with HANDOFF_LOG.open("a", encoding="utf-8") as log:
+        log.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
 def handoff_to_human(reason: str, summary: str) -> dict:
@@ -128,7 +127,8 @@ SAVE_LEAD = {
     "description": (
         "Save a qualified lead so the clinic team can contact them. Call it only after you "
         "have the name, service, urgency and preferred time, and the lead has clearly agreed "
-        "to be contacted. It does not book an appointment."
+        "to be contacted. If a saved detail changes, call it again with all the details: the "
+        "record of this conversation is updated. It does not book an appointment."
     ),
     "input_schema": {
         "type": "object",
@@ -160,8 +160,43 @@ SAVE_LEAD = {
 }
 
 
-def save_lead(name: str, service: str, urgency: str, preferred_time: str, consent: bool) -> dict:
+def upsert_lead(conversation_id: str, details: dict) -> bool:
+    """Write the lead of a conversation, replacing an earlier one. True if it replaced."""
+    leads = []
+    if LEADS_LOG.exists():
+        lines = LEADS_LOG.read_text(encoding="utf-8").splitlines()
+        leads = [json.loads(line) for line in lines if line.strip()]
+
+    now = utc_now()
+    record = {"created_at": now, "updated_at": now, "conversation_id": conversation_id, **details}
+    replaced = False
+    for index, lead in enumerate(leads):
+        if lead.get("conversation_id") == conversation_id:
+            record["created_at"] = lead["created_at"]  # keep when the lead first arrived
+            leads[index] = record
+            replaced = True
+    if not replaced:
+        leads.append(record)
+
+    # Write a complete copy first, then swap: a crash cannot leave half a file.
+    temporary = LEADS_LOG.with_name(LEADS_LOG.name + ".tmp")
+    text = "".join(json.dumps(lead, ensure_ascii=False) + "\n" for lead in leads)
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(LEADS_LOG)
+    return replaced
+
+
+def save_lead(
+    conversation_id: str,  # given by our code, never by the model
+    name: str,
+    service: str,
+    urgency: str,
+    preferred_time: str,
+    consent: bool,
+) -> dict:
     """Store a qualified lead. Raises ValueError, saving nothing, if it is not allowed."""
+    if not conversation_id:
+        raise ValueError("there is no conversation to attach the lead to")
     # LGPD lock: only a real boolean True passes, not "false", "yes" or 1.
     if consent is not True:
         raise ValueError("the lead has not agreed to be contacted, so nothing was saved")
@@ -172,8 +207,8 @@ def save_lead(name: str, service: str, urgency: str, preferred_time: str, consen
     if urgency not in URGENCY_LEVELS:
         raise ValueError(f"urgency must be one of {URGENCY_LEVELS}")
 
-    append_record(
-        LEADS_LOG,
+    replaced = upsert_lead(
+        conversation_id,
         {
             "name": name.strip(),
             "service": service.strip(),
@@ -183,7 +218,7 @@ def save_lead(name: str, service: str, urgency: str, preferred_time: str, consen
         },
     )
     return {
-        "status": "saved",
+        "status": "updated" if replaced else "saved",
         "next_step": "Say the team will get in touch to confirm. Nothing is booked yet.",
     }
 
@@ -196,7 +231,7 @@ TOOL_FUNCTIONS = {  # what actually runs
 }
 
 
-def run_tool(name: str, tool_input: dict) -> tuple[str, bool]:
+def run_tool(name: str, tool_input: dict, conversation_id: str | None = None) -> tuple[str, bool]:
     """Execute a tool the model asked for.
 
     Returns (content, is_error). Problems are returned as text instead of raised,
@@ -205,8 +240,10 @@ def run_tool(name: str, tool_input: dict) -> tuple[str, bool]:
     function = TOOL_FUNCTIONS.get(name)
     if function is None:
         return f"Unknown tool: {name}", True
+    from_code = {"conversation_id": conversation_id} if name == "save_lead" else {}
     try:
-        result = function(**tool_input)
+        # If the model also sends conversation_id, Python raises TypeError.
+        result = function(**from_code, **tool_input)
     except (TypeError, ValueError) as error:  # missing/extra argument, bad value
         return f"Invalid request: {error}", True
     except OSError:  # could not write to disk

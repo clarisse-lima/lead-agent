@@ -6,3 +6,4 @@ __pycache__/
 .vscode/
 handoffs.jsonl
 leads.jsonl
+leads.jsonl.tmp

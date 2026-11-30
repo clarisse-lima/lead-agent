@@ -5,6 +5,7 @@ results back, and repeat until it gives a final answer.
 """
 
 import os
+from uuid import uuid4
 
 import anthropic
 from dotenv import load_dotenv
@@ -52,12 +53,12 @@ def call_model(messages: list):
     return response
 
 
-def run_requested_tools(content: list) -> list:
+def run_requested_tools(content: list, conversation_id: str) -> list:
     """Run every tool_use block and return one tool_result for each."""
     results = []
     for block in content:
         if block.type == "tool_use":
-            output, is_error = run_tool(block.name, block.input)
+            output, is_error = run_tool(block.name, block.input, conversation_id)
             print(f"[tool {block.name} {block.input} -> {output}]")
             results.append(
                 {
@@ -70,7 +71,7 @@ def run_requested_tools(content: list) -> list:
     return results
 
 
-def run_turn(messages: list, user_text: str) -> str:
+def run_turn(messages: list, user_text: str, conversation_id: str) -> str:
     """Answer one lead message, using as many tool rounds as needed.
 
     The turn is built apart and added to `messages` only when it ends with a
@@ -84,7 +85,8 @@ def run_turn(messages: list, user_text: str) -> str:
         turn.append({"role": "assistant", "content": response.content})
 
         if response.stop_reason == "tool_use":
-            turn.append({"role": "user", "content": run_requested_tools(response.content)})
+            results = run_requested_tools(response.content, conversation_id)
+            turn.append({"role": "user", "content": results})
             continue  # let the model read the results
 
         if response.stop_reason != "end_turn":
@@ -104,10 +106,10 @@ def run_turn(messages: list, user_text: str) -> str:
     raise AgentFailure(f"no final answer after {MAX_MODEL_CALLS} model calls")
 
 
-def answer(messages: list, user_text: str) -> str:
+def answer(messages: list, user_text: str, conversation_id: str) -> str:
     """Always return something to send: the agent's reply, or the way out."""
     try:
-        return run_turn(messages, user_text)
+        return run_turn(messages, user_text, conversation_id)
     except AgentFailure as failure:
         return fall_back(messages, user_text, str(failure), failure.keep_message)
     except anthropic.APIError as error:  # the SDK has already retried what it could
@@ -137,6 +139,7 @@ def fall_back(messages: list, user_text: str, why: str, keep_message: bool) -> s
 
 def main() -> None:
     messages = []
+    conversation_id = uuid4().hex  # one per chat, so a lead is updated, not duplicated
     print("Sorriso Bom agent. Type 'sair' to quit.")
 
     while True:
@@ -150,7 +153,7 @@ def main() -> None:
         if not user_text:
             continue  # the API rejects empty messages
 
-        print(f"Agent: {answer(messages, user_text)}")
+        print(f"Agent: {answer(messages, user_text, conversation_id)}")
 
 
 if __name__ == "__main__":
