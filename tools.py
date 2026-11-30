@@ -16,6 +16,8 @@ HANDOFF_REASONS = [
     "cannot_answer",
     "asked_for_human",
 ]
+# Only our code uses this one, when the agent fails. The model never sees it.
+AGENT_FAILURE = "agent_failure"
 
 # Fake calendar (synthetic data): open slots per weekday, 0 = Monday.
 # Wednesday is fully booked and the clinic is closed on Sunday.
@@ -92,6 +94,17 @@ HANDOFF_TO_HUMAN = {
 }
 
 
+def record_handoff(reason: str, summary: str) -> None:
+    """Append one hand-off to the log. Raises OSError if it cannot be written."""
+    record = {
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "reason": reason,
+        "summary": summary,
+    }
+    with HANDOFF_LOG.open("a", encoding="utf-8") as log:
+        log.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
 def handoff_to_human(reason: str, summary: str) -> dict:
     """Record that a person must take over. Raises ValueError for unusable arguments."""
     if reason not in HANDOFF_REASONS:  # the schema guides the model, it is not a guarantee
@@ -99,14 +112,7 @@ def handoff_to_human(reason: str, summary: str) -> dict:
     if not isinstance(summary, str) or not summary.strip():
         raise ValueError("summary must be a non-empty text")
 
-    record = {
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "reason": reason,
-        "summary": summary.strip(),
-    }
-    with HANDOFF_LOG.open("a", encoding="utf-8") as log:
-        log.write(json.dumps(record, ensure_ascii=False) + "\n")
-
+    record_handoff(reason, summary.strip())
     return {
         "status": "registered",
         "next_step": "Tell the lead a team member will reply soon. Do not promise a time.",

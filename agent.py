@@ -10,7 +10,7 @@ import anthropic
 from dotenv import load_dotenv
 
 from prompts import build_system_prompt
-from tools import TOOLS, run_tool
+from tools import AGENT_FAILURE, TOOLS, record_handoff, run_tool
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and MODEL, if set) from the .env file
 
@@ -21,6 +21,21 @@ MAX_MODEL_CALLS = 5  # per lead message: stops a runaway loop and its cost
 EXIT_WORDS = {"sair", "exit"}
 
 SYSTEM_PROMPT = build_system_prompt()  # built once, so it stays the same in a chat
+
+# Fixed texts, written by us: they are used exactly when the model cannot be relied on.
+FALLBACK_REPLY = "Vou pedir para alguém da equipe te responder, tá?"
+NOT_SAVED_REPLY = (
+    "Desculpa, não consegui registrar sua mensagem agora. "
+    "Pode tentar de novo em alguns minutos?"
+)
+
+
+class AgentFailure(Exception):
+    """The model was reached but gave no reply that can be sent to the lead."""
+
+    def __init__(self, why: str, keep_message: bool = True):
+        super().__init__(why)
+        self.keep_message = keep_message  # may the lead's message go to the history?
 
 
 def call_model(messages: list):
@@ -55,12 +70,12 @@ def run_requested_tools(content: list) -> list:
     return results
 
 
-def run_turn(messages: list, user_text: str) -> str | None:
+def run_turn(messages: list, user_text: str) -> str:
     """Answer one lead message, using as many tool rounds as needed.
 
     The turn is built apart and added to `messages` only when it ends with a
     reply, so the history never keeps a tool request without its result.
-    Returns None when there is no reply to give.
+    Raises AgentFailure when there is no reply to give.
     """
     turn = [{"role": "user", "content": user_text}]
 
@@ -73,16 +88,51 @@ def run_turn(messages: list, user_text: str) -> str | None:
             continue  # let the model read the results
 
         if response.stop_reason != "end_turn":
-            return None  # refused or cut off: not something to send to a lead
+            # Refused or cut off: not something to send to a lead. A refused message
+            # is left out of the history, or later calls could be refused too.
+            raise AgentFailure(
+                f"stop_reason={response.stop_reason}",
+                keep_message=response.stop_reason != "refusal",
+            )
 
         reply = "\n".join(block.text for block in response.content if block.type == "text")
         if not reply:
-            return None
+            raise AgentFailure("empty reply")
         messages.extend(turn)
         return reply
 
-    print(f"[stopped after {MAX_MODEL_CALLS} model calls without a final answer]")
-    return None
+    raise AgentFailure(f"no final answer after {MAX_MODEL_CALLS} model calls")
+
+
+def answer(messages: list, user_text: str) -> str:
+    """Always return something to send: the agent's reply, or the way out."""
+    try:
+        return run_turn(messages, user_text)
+    except AgentFailure as failure:
+        return fall_back(messages, user_text, str(failure), failure.keep_message)
+    except anthropic.APIError as error:  # the SDK has already retried what it could
+        # A rejected request (400) would be rejected again if kept in the history.
+        keep_message = not isinstance(error, anthropic.BadRequestError)
+        return fall_back(messages, user_text, f"{type(error).__name__}: {error}", keep_message)
+
+
+def fall_back(messages: list, user_text: str, why: str, keep_message: bool) -> str:
+    """Hand the conversation to a person without asking the model anything."""
+    print(f"[agent failure: {why}]")
+    try:
+        record_handoff(
+            AGENT_FAILURE,
+            f"The agent could not reply ({why}). Lead's message: {user_text}",
+        )
+        reply = FALLBACK_REPLY
+    except OSError as error:
+        print(f"[hand-off NOT saved: {error}]")
+        reply = NOT_SAVED_REPLY  # never promise a person who was not told
+
+    if keep_message:  # so the next turn knows what the lead said and was told
+        messages.append({"role": "user", "content": user_text})
+        messages.append({"role": "assistant", "content": reply})
+    return reply
 
 
 def main() -> None:
@@ -100,19 +150,7 @@ def main() -> None:
         if not user_text:
             continue  # the API rejects empty messages
 
-        try:
-            reply = run_turn(messages, user_text)
-        except anthropic.APIConnectionError:
-            print("[network error: check your connection and send the message again]")
-            continue
-        except anthropic.APIStatusError as error:
-            print(f"[API error {error.status_code}: {error.message}]")
-            continue
-
-        if reply is None:
-            print("[no reply for this message; it was not saved to the history]")
-        else:
-            print(f"Agent: {reply}")
+        print(f"Agent: {answer(messages, user_text)}")
 
 
 if __name__ == "__main__":
