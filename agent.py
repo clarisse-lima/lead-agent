@@ -29,6 +29,14 @@ NOT_SAVED_REPLY = (
     "Desculpa, não consegui registrar sua mensagem agora. "
     "Pode tentar de novo em alguns minutos?"
 )
+MEDIA_REPLY = (
+    "Por aqui ainda não consigo ouvir áudios nem ver imagens. Pode me escrever? "
+    "Se for algo grave (inchaço no rosto, febre, sangramento que não para, pancada no rosto "
+    "ou dificuldade para respirar ou engolir), procure um pronto-socorro agora ou ligue "
+    "para o SAMU (192)."
+)
+# The terminal only carries text, so typing one of these simulates sending a file.
+MEDIA_MARKERS = {"[audio]", "[áudio]", "[imagem]"}
 
 
 class AgentFailure(Exception):
@@ -107,7 +115,11 @@ def run_turn(messages: list, user_text: str, conversation_id: str) -> str:
 
 
 def answer(messages: list, user_text: str, conversation_id: str) -> str:
-    """Always return something to send: the agent's reply, or the way out."""
+    """Always return something to send: the agent's reply, or a fixed text."""
+    if user_text.lower() in MEDIA_MARKERS:  # no model call: the answer never changes
+        remember(messages, user_text, MEDIA_REPLY)
+        return MEDIA_REPLY
+
     try:
         return run_turn(messages, user_text, conversation_id)
     except AgentFailure as failure:
@@ -131,10 +143,15 @@ def fall_back(messages: list, user_text: str, why: str, keep_message: bool) -> s
         print(f"[hand-off NOT saved: {error}]")
         reply = NOT_SAVED_REPLY  # never promise a person who was not told
 
-    if keep_message:  # so the next turn knows what the lead said and was told
-        messages.append({"role": "user", "content": user_text})
-        messages.append({"role": "assistant", "content": reply})
+    if keep_message:
+        remember(messages, user_text, reply)
     return reply
+
+
+def remember(messages: list, user_text: str, reply: str) -> None:
+    """Add a fixed reply to the history, so the next turn knows what was said."""
+    messages.append({"role": "user", "content": user_text})
+    messages.append({"role": "assistant", "content": reply})
 
 
 def main() -> None:
