@@ -26,6 +26,7 @@ Copy-Item .env.example .env   # first time only: it overwrites an existing .env
 notepad .env                  # replace your-key-here with your ANTHROPIC_API_KEY
 python step1_chat.py          # a single call
 python chat.py                # a conversation with memory, type 'sair' to quit
+python step2_tools.py         # the model asks for a tool (not executed yet)
 ```
 
 If PowerShell blocks `Activate.ps1`, allow scripts for the current window only and try again:
@@ -47,6 +48,15 @@ I considered summarizing older messages to save tokens (compaction) and decided 
 lead conversations are short, a summary can drop a detail such as consent or urgency, and writing
 it costs an extra model call. The trade-off I accept is that input tokens grow on every turn. I
 will revisit this once I measure cost per conversation.
+
+### Tools: structured requests, not text parsing
+I declare each tool with a name, a description and a JSON Schema for its arguments. When the
+model needs one, it returns a `tool_use` block with structured input, and my code decides what to
+run. I rejected asking the model to write a command such as `CHECK: monday` in its reply and
+parsing it, because any change in wording would break the parser.
+
+I started with `check_availability` because it has one argument and only reads data. The model has
+no clock, so the system prompt gives it today's date to turn "tomorrow" into `YYYY-MM-DD`.
 
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_

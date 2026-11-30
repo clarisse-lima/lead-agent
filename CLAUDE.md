@@ -70,7 +70,7 @@ written by hand on purpose: they show understanding.
 - [x] Step 1 — single call to Claude, read the text block (`step1_chat.py`)
 - [x] Fix README "Run it locally" with Windows/PowerShell commands
 - [x] Exercise — terminal chat that keeps history in a `messages` list (`chat.py`)
-- [ ] Step 2 — declare one tool and see the model request it
+- [x] Step 2 — declare one tool and see the model request it
 - [ ] Step 3 — execute the tool and send the result back
 - [ ] Step 4 — the full loop until the final answer
 - [ ] All three tools + system prompt + hand-off rules
