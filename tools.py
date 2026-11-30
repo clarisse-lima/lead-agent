@@ -4,9 +4,12 @@ import json
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-# Conversations waiting for a person, one JSON object per line. It holds what the
-# lead said, so it is personal data and stays out of git.
+# Saved leads and conversations waiting for a person, one JSON object per line.
+# Both hold personal data, so they stay out of git.
+LEADS_LOG = Path(__file__).with_name("leads.jsonl")
 HANDOFF_LOG = Path(__file__).with_name("handoffs.jsonl")
+
+URGENCY_LEVELS = ["today", "this_week", "researching"]
 
 # A closed list, so hand-offs can be counted and evaluated.
 HANDOFF_REASONS = [
@@ -94,15 +97,16 @@ HANDOFF_TO_HUMAN = {
 }
 
 
-def record_handoff(reason: str, summary: str) -> None:
-    """Append one hand-off to the log. Raises OSError if it cannot be written."""
-    record = {
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "reason": reason,
-        "summary": summary,
-    }
-    with HANDOFF_LOG.open("a", encoding="utf-8") as log:
+def append_record(path: Path, fields: dict) -> None:
+    """Add one timestamped line to a log. Raises OSError if it cannot be written."""
+    record = {"created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **fields}
+    with path.open("a", encoding="utf-8") as log:
         log.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def record_handoff(reason: str, summary: str) -> None:
+    """Append one hand-off to the log."""
+    append_record(HANDOFF_LOG, {"reason": reason, "summary": summary})
 
 
 def handoff_to_human(reason: str, summary: str) -> dict:
@@ -119,9 +123,75 @@ def handoff_to_human(reason: str, summary: str) -> dict:
     }
 
 
-TOOLS = [CHECK_AVAILABILITY, HANDOFF_TO_HUMAN]  # what the model is told
+SAVE_LEAD = {
+    "name": "save_lead",
+    "description": (
+        "Save a qualified lead so the clinic team can contact them. Call it only after you "
+        "have the name, service, urgency and preferred time, and the lead has clearly agreed "
+        "to be contacted. It does not book an appointment."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "The lead's name, as they gave it."},
+            "service": {
+                "type": "string",
+                "description": "Service of interest, for example cleaning or implant.",
+            },
+            "urgency": {
+                "type": "string",
+                "enum": URGENCY_LEVELS,
+                "description": "How soon the lead needs it. researching means just looking.",
+            },
+            "preferred_time": {
+                "type": "string",
+                "description": "Preferred day or period, for example Tuesday morning.",
+            },
+            "consent": {
+                "type": "boolean",
+                "description": (
+                    "true only if the lead said yes, in this conversation, to being "
+                    "contacted by the clinic."
+                ),
+            },
+        },
+        "required": ["name", "service", "urgency", "preferred_time", "consent"],
+    },
+}
+
+
+def save_lead(name: str, service: str, urgency: str, preferred_time: str, consent: bool) -> dict:
+    """Store a qualified lead. Raises ValueError, saving nothing, if it is not allowed."""
+    # LGPD lock: only a real boolean True passes, not "false", "yes" or 1.
+    if consent is not True:
+        raise ValueError("the lead has not agreed to be contacted, so nothing was saved")
+    texts = {"name": name, "service": service, "preferred_time": preferred_time}
+    for field, value in texts.items():
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field} must be a non-empty text")
+    if urgency not in URGENCY_LEVELS:
+        raise ValueError(f"urgency must be one of {URGENCY_LEVELS}")
+
+    append_record(
+        LEADS_LOG,
+        {
+            "name": name.strip(),
+            "service": service.strip(),
+            "urgency": urgency,
+            "preferred_time": preferred_time.strip(),
+            "consent": consent,
+        },
+    )
+    return {
+        "status": "saved",
+        "next_step": "Say the team will get in touch to confirm. Nothing is booked yet.",
+    }
+
+
+TOOLS = [CHECK_AVAILABILITY, SAVE_LEAD, HANDOFF_TO_HUMAN]  # what the model is told
 TOOL_FUNCTIONS = {  # what actually runs
     "check_availability": check_availability,
+    "save_lead": save_lead,
     "handoff_to_human": handoff_to_human,
 }
 
