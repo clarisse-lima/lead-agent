@@ -28,6 +28,7 @@ python step1_chat.py          # a single call
 python chat.py                # a conversation with memory, type 'sair' to quit
 python step2_tools.py         # the model asks for a tool (not executed yet)
 python step3_tool_result.py   # run the tool once and send the result back
+python agent.py               # the agent: chat + tools in a loop
 ```
 
 If PowerShell blocks `Activate.ps1`, allow scripts for the current window only and try again:
@@ -65,11 +66,26 @@ date or a date in the past. A problem is returned as a `tool_result` marked `is_
 model can correct the request or explain it to the lead. I rejected letting the exception stop the
 program, which would leave the lead without an answer.
 
+### The agent loop: bounded, and saved only when complete
+For each lead message, my code calls the model, runs the requested tools and sends the results
+back until the model gives a final answer. I allow at most 5 model calls per message and rejected
+an unbounded `while True`, which could keep spending money if the model never stopped asking for
+tools.
+
+A turn is added to the history only when it ends with a complete reply. Writing each message as it
+happens could leave a tool request without its result after a network error, and the API would
+reject every later call. A reply that was cut off or refused is not sent to the lead.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
 ## Known limitations
 _(Be honest here.)_
+
+- When the agent can't produce a reply (model call limit, refusal, cut-off answer or network
+  error), the lead gets no message yet. Planned: a fixed fallback message sent by the code and a
+  hand-off to a person.
+- Conversation history lives only in memory and is lost when the program closes.
 
 ## How I built this
 I used Claude Code as a pair programmer. Design, scope, test cases and every decision in this
