@@ -69,7 +69,7 @@ written by hand on purpose: they show understanding.
 ## Roadmap (update the checkboxes as we go)
 - [x] Step 1 — single call to Claude, read the text block (`step1_chat.py`)
 - [x] Fix README "Run it locally" with Windows/PowerShell commands
-- [ ] Exercise — terminal chat that keeps history in a `messages` list
+- [x] Exercise — terminal chat that keeps history in a `messages` list (`chat.py`)
 - [ ] Step 2 — declare one tool and see the model request it
 - [ ] Step 3 — execute the tool and send the result back
 - [ ] Step 4 — the full loop until the final answer

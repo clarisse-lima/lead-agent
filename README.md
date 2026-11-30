@@ -24,7 +24,8 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env   # first time only: it overwrites an existing .env
 notepad .env                  # replace your-key-here with your ANTHROPIC_API_KEY
-python step1_chat.py
+python step1_chat.py          # a single call
+python chat.py                # a conversation with memory, type 'sair' to quit
 ```
 
 If PowerShell blocks `Activate.ps1`, allow scripts for the current window only and try again:
@@ -35,6 +36,17 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 
 ## Design decisions
 _(What I chose, what I rejected, and why. Including what I tried that didn't work.)_
+
+### Conversation memory: send the full history
+The API is stateless, so my code keeps the conversation in a `messages` list and sends all of it
+on every turn. I store each reply with all its content blocks, not only the text, because
+thinking blocks have to be sent back unchanged. A turn is saved only if it produced a reply, so a
+network error or a refusal doesn't leave a broken history behind.
+
+I considered summarizing older messages to save tokens (compaction) and decided not to do it yet:
+lead conversations are short, a summary can drop a detail such as consent or urgency, and writing
+it costs an extra model call. The trade-off I accept is that input tokens grow on every turn. I
+will revisit this once I measure cost per conversation.
 
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
