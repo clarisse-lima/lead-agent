@@ -18,6 +18,7 @@ HANDOFF_REASONS = [
     "price_negotiation",
     "cannot_answer",
     "asked_for_human",
+    "data_request",
 ]
 # Only our code uses this one, when the agent fails. The model never sees it.
 AGENT_FAILURE = "agent_failure"
@@ -73,7 +74,8 @@ HANDOFF_TO_HUMAN = {
     "description": (
         "Flag this conversation so a person from the clinic takes over. Use it when the lead "
         "reports pain or a dental emergency, complains, asks to talk to a person, asks "
-        "something the clinic information does not answer, or keeps negotiating the price after "
+        "something the clinic information does not answer, asks about data shared in an earlier "
+        "chat that delete_lead cannot find, or keeps negotiating the price after "
         "you explained the official payment conditions. A price question you can answer, or a "
         "first request for a discount, does not need it. In an emergency, call it right away, "
         "before collecting any other information. Never say that a person was notified without "
@@ -160,13 +162,24 @@ SAVE_LEAD = {
 }
 
 
+def read_leads() -> list:
+    if not LEADS_LOG.exists():
+        return []
+    lines = LEADS_LOG.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
+def write_leads(leads: list) -> None:
+    """Write a complete copy first, then swap: a crash cannot leave half a file."""
+    temporary = LEADS_LOG.with_name(LEADS_LOG.name + ".tmp")
+    text = "".join(json.dumps(lead, ensure_ascii=False) + "\n" for lead in leads)
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(LEADS_LOG)
+
+
 def upsert_lead(conversation_id: str, details: dict) -> bool:
     """Write the lead of a conversation, replacing an earlier one. True if it replaced."""
-    leads = []
-    if LEADS_LOG.exists():
-        lines = LEADS_LOG.read_text(encoding="utf-8").splitlines()
-        leads = [json.loads(line) for line in lines if line.strip()]
-
+    leads = read_leads()
     now = utc_now()
     record = {"created_at": now, "updated_at": now, "conversation_id": conversation_id, **details}
     replaced = False
@@ -178,11 +191,7 @@ def upsert_lead(conversation_id: str, details: dict) -> bool:
     if not replaced:
         leads.append(record)
 
-    # Write a complete copy first, then swap: a crash cannot leave half a file.
-    temporary = LEADS_LOG.with_name(LEADS_LOG.name + ".tmp")
-    text = "".join(json.dumps(lead, ensure_ascii=False) + "\n" for lead in leads)
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(LEADS_LOG)
+    write_leads(leads)
     return replaced
 
 
@@ -223,12 +232,60 @@ def save_lead(
     }
 
 
-TOOLS = [CHECK_AVAILABILITY, SAVE_LEAD, HANDOFF_TO_HUMAN]  # what the model is told
+DELETE_LEAD = {
+    "name": "delete_lead",
+    "description": (
+        "Delete the lead saved in this conversation. Use it when the lead withdraws consent "
+        "they had given, asks not to be contacted anymore or asks to delete their data. A "
+        "first 'no' to the consent question needs no tool, because nothing was saved."
+    ),
+    # No arguments: the model cannot choose whose record is deleted.
+    "input_schema": {"type": "object", "properties": {}, "required": []},
+}
+
+
+def delete_lead(conversation_id: str) -> dict:
+    """Delete the lead of this conversation and tell the team."""
+    if not conversation_id:
+        raise ValueError("there is no conversation to delete a lead from")
+
+    leads = read_leads()
+    kept = [lead for lead in leads if lead.get("conversation_id") != conversation_id]
+    if len(kept) == len(leads):
+        return {
+            "status": "not_found",
+            "next_step": (
+                "Nothing was saved in this chat. If the lead shared data before, hand off "
+                "with reason data_request."
+            ),
+        }
+    write_leads(kept)
+
+    try:  # the deletion is done, so a failure here must not be reported as "not deleted"
+        # No personal data in the note: it would undo the deletion.
+        record_handoff(
+            "data_request",
+            f"A lead withdrew consent. The record of conversation {conversation_id} was "
+            "deleted. Do not contact them and check for copies elsewhere.",
+        )
+        team_notified = True
+    except OSError:
+        team_notified = False
+    return {
+        "status": "deleted",
+        "team_notified": team_notified,
+        "next_step": "Confirm that the saved record was deleted.",
+    }
+
+
+TOOLS = [CHECK_AVAILABILITY, SAVE_LEAD, DELETE_LEAD, HANDOFF_TO_HUMAN]  # what the model sees
 TOOL_FUNCTIONS = {  # what actually runs
     "check_availability": check_availability,
     "save_lead": save_lead,
+    "delete_lead": delete_lead,
     "handoff_to_human": handoff_to_human,
 }
+NEEDS_CONVERSATION = {"save_lead", "delete_lead"}  # our code gives them the conversation id
 
 
 def run_tool(name: str, tool_input: dict, conversation_id: str | None = None) -> tuple[str, bool]:
@@ -240,12 +297,16 @@ def run_tool(name: str, tool_input: dict, conversation_id: str | None = None) ->
     function = TOOL_FUNCTIONS.get(name)
     if function is None:
         return f"Unknown tool: {name}", True
-    from_code = {"conversation_id": conversation_id} if name == "save_lead" else {}
+    from_code = {"conversation_id": conversation_id} if name in NEEDS_CONVERSATION else {}
     try:
         # If the model also sends conversation_id, Python raises TypeError.
         result = function(**from_code, **tool_input)
     except (TypeError, ValueError) as error:  # missing/extra argument, bad value
         return f"Invalid request: {error}", True
     except OSError:  # could not write to disk
-        return "The request could not be saved. Do not tell the lead it was registered.", True
+        return (
+            "The request could not be saved or deleted. Do not tell the lead it was done; "
+            "hand off to a person.",
+            True,
+        )
     return json.dumps(result), False

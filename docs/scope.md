@@ -23,12 +23,14 @@ saves the structured result, and hands off to a human when needed.
 3. Uses tools:
    - `save_lead(...)`: stores the qualified lead
    - `check_availability(day)`: returns open slots from a fake calendar
+   - `delete_lead()`: deletes the lead of this conversation when consent is withdrawn (LGPD)
    - `handoff_to_human(reason)`: flags the conversation for a person
 4. Hands off to a human (it can answer the lead in the same message):
    - pain or dental emergency: always, right away
    - complaints and requests to talk to a person
    - price negotiation: only if the lead insists after hearing the official payment conditions
    - anything it can't answer from the knowledge file
+   - requests about data shared in an earlier conversation
 
    Price questions covered by the knowledge file are answered without a hand-off.
 
