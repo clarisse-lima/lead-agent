@@ -27,6 +27,7 @@ notepad .env                  # replace your-key-here with your ANTHROPIC_API_KE
 python step1_chat.py          # a single call
 python chat.py                # a conversation with memory, type 'sair' to quit
 python step2_tools.py         # the model asks for a tool (not executed yet)
+python step3_tool_result.py   # run the tool once and send the result back
 ```
 
 If PowerShell blocks `Activate.ps1`, allow scripts for the current window only and try again:
@@ -57,6 +58,12 @@ parsing it, because any change in wording would break the parser.
 
 I started with `check_availability` because it has one argument and only reads data. The model has
 no clock, so the system prompt gives it today's date to turn "tomorrow" into `YYYY-MM-DD`.
+
+### Tool errors go back to the model
+My code validates every request before using it: unknown tool, missing or extra argument, invalid
+date or a date in the past. A problem is returned as a `tool_result` marked `is_error`, so the
+model can correct the request or explain it to the lead. I rejected letting the exception stop the
+program, which would leave the lead without an answer.
 
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
