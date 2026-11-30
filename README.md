@@ -101,15 +101,27 @@ file is about one page, and searching would add a model call, delay and another 
 These rules are instructions to the model, not guarantees. The evaluation set has to measure
 whether the agent follows them.
 
+### When the agent fails, the code hands off
+If the model hits the call limit, refuses, is cut off, returns no text or the API call fails, my
+code sends a fixed message and records a hand-off with the reason `agent_failure`. The model is not
+involved, because it is the part that just failed, and the reason is not in its list, so technical
+failures stay separate from normal hand-offs. I rejected retrying in my own loop: it costs more
+and keeps the lead waiting (the SDK already retries temporary errors).
+
+The failed message and the fixed reply stay in the history so the next turn has context, except
+after a refusal or a rejected request, which could make every later call fail. If the hand-off
+can't be saved, the lead is not told that a person will reply.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
 ## Known limitations
 _(Be honest here.)_
 
-- When the agent can't produce a reply (model call limit, refusal, cut-off answer or network
-  error), the lead gets no message yet. Planned: a fixed fallback message sent by the code and a
-  hand-off to a person.
+- A hand-off only writes to a local file: nobody is notified, and the agent keeps replying
+  afterwards. Planned: after a hand-off the agent waits for a person, and if nobody answers within
+  a set time (short for emergencies) it tells the lead that someone will still help them. This
+  needs saved conversation state, a way to know a person replied and a scheduler.
 - Conversation history lives only in memory and is lost when the program closes.
 
 ## How I built this
