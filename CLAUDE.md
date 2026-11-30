@@ -73,7 +73,7 @@ written by hand on purpose: they show understanding.
 - [x] Step 2 — declare one tool and see the model request it
 - [x] Step 3 — execute the tool and send the result back
 - [x] Step 4 — the full loop until the final answer (`agent.py`)
-- [ ] All three tools + system prompt + hand-off rules
+- [x] All three tools + system prompt + hand-off rules
 - [ ] Edge cases from `docs/scope.md`
 - [ ] Eval set: 25 synthetic conversations + script measuring extraction, hand-off, latency, cost
 - [ ] Tests (pytest) + GitHub Actions

@@ -121,6 +121,13 @@ this is personal data (LGPD).
 The check has a limit: the model is the one that reports consent. It stops a save marked as not
 consented, but only the evaluation can show whether the agent really asks before marking it.
 
+### One lead per conversation
+My code creates an id for each chat and passes it to `save_lead`; the model never sees it or
+chooses it. Saving again in the same chat updates the record, so a correction or a retry after a
+failure doesn't create a duplicate. I rejected ignoring identical records: two different people
+could send the same details, and a corrected detail would still add a second record. The file is
+rewritten through a temporary copy, so a crash can't leave it half written.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
@@ -132,8 +139,9 @@ _(Be honest here.)_
   a set time (short for emergencies) it tells the lead that someone will still help them. This
   needs saved conversation state, a way to know a person replied and a scheduler.
 - Conversation history lives only in memory and is lost when the program closes.
-- The same lead can be saved more than once, and there is no way yet to delete a saved lead when
-  consent is withdrawn.
+- A person who closes the chat and comes back counts as a new lead: there is no phone number to
+  recognize them yet.
+- There is no way yet to delete a saved lead when consent is withdrawn.
 - A hand-off keeps a summary of what the lead said even without consent to be contacted.
 
 ## How I built this
