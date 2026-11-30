@@ -67,10 +67,12 @@ HANDOFF_TO_HUMAN = {
     "name": "handoff_to_human",
     "description": (
         "Flag this conversation so a person from the clinic takes over. Use it when the lead "
-        "reports pain or a dental emergency, complains, tries to negotiate a price or asks for "
-        "a discount, asks to talk to a person, or asks something you cannot answer. In an "
-        "emergency, call it right away, before collecting any other information. Never say that "
-        "a person was notified without calling this tool."
+        "reports pain or a dental emergency, complains, asks to talk to a person, asks "
+        "something the clinic information does not answer, or keeps negotiating the price after "
+        "you explained the official payment conditions. A price question you can answer, or a "
+        "first request for a discount, does not need it. In an emergency, call it right away, "
+        "before collecting any other information. Never say that a person was notified without "
+        "calling this tool."
     ),
     "input_schema": {
         "type": "object",

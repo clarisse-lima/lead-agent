@@ -5,11 +5,11 @@ results back, and repeat until it gives a final answer.
 """
 
 import os
-from datetime import date
 
 import anthropic
 from dotenv import load_dotenv
 
+from prompts import build_system_prompt
 from tools import TOOLS, run_tool
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and MODEL, if set) from the .env file
@@ -20,12 +20,7 @@ MAX_TOKENS = 16000  # a ceiling, not a target: thinking and reply share it
 MAX_MODEL_CALLS = 5  # per lead message: stops a runaway loop and its cost
 EXIT_WORDS = {"sair", "exit"}
 
-SYSTEM_PROMPT = (
-    "You are the first-contact assistant of Sorriso Bom, a fictional dental clinic. "
-    "Reply in Brazilian Portuguese, in short WhatsApp-style messages. "
-    "Be warm and direct. Never invent prices. "
-    f"Today is {date.today():%A, %Y-%m-%d}."
-)
+SYSTEM_PROMPT = build_system_prompt()  # built once, so it stays the same in a chat
 
 
 def call_model(messages: list):
