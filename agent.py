@@ -10,7 +10,7 @@ from datetime import date
 import anthropic
 from dotenv import load_dotenv
 
-from tools import CHECK_AVAILABILITY, run_tool
+from tools import TOOLS, run_tool
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and MODEL, if set) from the .env file
 
@@ -34,7 +34,7 @@ def call_model(messages: list):
         model=MODEL,
         max_tokens=MAX_TOKENS,
         system=SYSTEM_PROMPT,
-        tools=[CHECK_AVAILABILITY],
+        tools=TOOLS,
         messages=messages,
     )
     usage = response.usage

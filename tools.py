@@ -1,7 +1,21 @@
 """Tools of the agent: what the model is told, and the code that actually runs."""
 
 import json
-from datetime import date
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+# Conversations waiting for a person, one JSON object per line. It holds what the
+# lead said, so it is personal data and stays out of git.
+HANDOFF_LOG = Path(__file__).with_name("handoffs.jsonl")
+
+# A closed list, so hand-offs can be counted and evaluated.
+HANDOFF_REASONS = [
+    "emergency",
+    "complaint",
+    "price_negotiation",
+    "cannot_answer",
+    "asked_for_human",
+]
 
 # Fake calendar (synthetic data): open slots per weekday, 0 = Monday.
 # Wednesday is fully booked and the clinic is closed on Sunday.
@@ -49,16 +63,74 @@ def check_availability(day: str) -> dict:
     }
 
 
+HANDOFF_TO_HUMAN = {
+    "name": "handoff_to_human",
+    "description": (
+        "Flag this conversation so a person from the clinic takes over. Use it when the lead "
+        "reports pain or a dental emergency, complains, tries to negotiate a price or asks for "
+        "a discount, asks to talk to a person, or asks something you cannot answer. In an "
+        "emergency, call it right away, before collecting any other information. Never say that "
+        "a person was notified without calling this tool."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "reason": {
+                "type": "string",
+                "enum": HANDOFF_REASONS,
+                "description": "Why a person is needed.",
+            },
+            "summary": {
+                "type": "string",
+                "description": "One or two sentences so the person understands the case.",
+            },
+        },
+        "required": ["reason", "summary"],
+    },
+}
+
+
+def handoff_to_human(reason: str, summary: str) -> dict:
+    """Record that a person must take over. Raises ValueError for unusable arguments."""
+    if reason not in HANDOFF_REASONS:  # the schema guides the model, it is not a guarantee
+        raise ValueError(f"reason must be one of {HANDOFF_REASONS}")
+    if not isinstance(summary, str) or not summary.strip():
+        raise ValueError("summary must be a non-empty text")
+
+    record = {
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "reason": reason,
+        "summary": summary.strip(),
+    }
+    with HANDOFF_LOG.open("a", encoding="utf-8") as log:
+        log.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    return {
+        "status": "registered",
+        "next_step": "Tell the lead a team member will reply soon. Do not promise a time.",
+    }
+
+
+TOOLS = [CHECK_AVAILABILITY, HANDOFF_TO_HUMAN]  # what the model is told
+TOOL_FUNCTIONS = {  # what actually runs
+    "check_availability": check_availability,
+    "handoff_to_human": handoff_to_human,
+}
+
+
 def run_tool(name: str, tool_input: dict) -> tuple[str, bool]:
     """Execute a tool the model asked for.
 
     Returns (content, is_error). Problems are returned as text instead of raised,
     so the model can fix its request or explain the situation to the lead.
     """
-    if name != "check_availability":
+    function = TOOL_FUNCTIONS.get(name)
+    if function is None:
         return f"Unknown tool: {name}", True
     try:
-        result = check_availability(**tool_input)
-    except (TypeError, ValueError) as error:  # missing/extra argument, bad date
+        result = function(**tool_input)
+    except (TypeError, ValueError) as error:  # missing/extra argument, bad value
         return f"Invalid request: {error}", True
+    except OSError:  # could not write to disk
+        return "The request could not be saved. Do not tell the lead it was registered.", True
     return json.dumps(result), False
