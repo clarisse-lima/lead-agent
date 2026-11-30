@@ -76,6 +76,31 @@ A turn is added to the history only when it ends with a complete reply. Writing 
 happens could leave a tool request without its result after a network error, and the API would
 reject every later call. A reply that was cut off or refused is not sent to the lead.
 
+### Hand-off: a closed list of reasons
+`handoff_to_human` takes a `reason` from a fixed list (emergency, complaint, price negotiation,
+cannot answer, asked for a human) and a short free-text summary for the person who takes over. I
+rejected a free-text reason because it would be worded differently each time, so I couldn't count
+or evaluate hand-offs. My code checks the value again, since the schema guides the model but does
+not guarantee it.
+
+For now each hand-off is a line in a local `handoffs.jsonl` file. It holds what the lead said, so
+it is excluded from git.
+
+### Hand-off rules: answer what is known, escalate what needs a person
+In my first test the agent handed off every hard message, including a simple price question,
+because it had no clinic information. I gave it that information and three rules:
+
+- Pain or emergency: reply with care and hand off at once, every time. It never diagnoses.
+- Price: answer from the knowledge file, and hand off only if the answer is not there.
+- Discount: first explain the official payment conditions, and hand off if the lead insists.
+  This avoids calling the team for every first request without trapping the lead with a bot.
+
+The whole knowledge file goes into the system prompt. I rejected a search tool (RAG) because the
+file is about one page, and searching would add a model call, delay and another point of failure.
+
+These rules are instructions to the model, not guarantees. The evaluation set has to measure
+whether the agent follows them.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
