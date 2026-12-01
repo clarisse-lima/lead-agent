@@ -10,7 +10,15 @@ the result with consent, and hands off to a person when it should.**
 Demo business: **Sorriso Bom**, a fictional dental clinic. All data in this repo is synthetic.
 Status: the agent works end to end in the terminal; next up is an HTTP API, persistence and a live deploy.
 
-<!-- DEMO: add a 30-second GIF or video of a conversation here (docs/demo.gif). -->
+![A lead asks for a price, checks a Friday slot and gives consent; the agent answers from the clinic's information, calls check_availability and save_lead](docs/demo.gif)
+
+<details>
+<summary>Emergency: the agent hands off to a person at once and points to emergency care</summary>
+
+![A lead with a broken, painful tooth: the agent calls handoff_to_human with the reason emergency](docs/demo-emergency.gif)
+</details>
+
+*Real terminal runs, replayed as animations (emojis left out). Lines in grey and yellow are the agent's own logs: tokens per call and each tool it used.*
 
 ## Highlights
 - **Agent loop written by hand** on the Anthropic SDK, with no agent framework. It is bounded to 5

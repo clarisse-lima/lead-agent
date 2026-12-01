@@ -1,0 +1,10 @@
+PS lead-agent> python agent.py
+Sorriso Bom agent. Type 'sair' to quit.
+
+You: Oi, eu quebrei o dente e tá doendo muito
+[tokens: in=2409 out=107 | stop=tool_use]
+[tool handoff_to_human {'reason': 'emergency', 'summary': 'Lead relata dente quebrado e dor forte. Precisa de contato urgente da equipe.'} -> {"status": "registered", "next_step": "Tell the lead a team member will reply soon. Do not promise a time."}]
+[tokens: in=2559 out=166 | stop=end_turn]
+Agent: Sinto muito que você esteja com dor! Já avisei a nossa equipe, e alguém vai falar com você em breve.
+Se o rosto estiver inchado, se você tiver febre, sangramento que não para, ou dificuldade para respirar ou engolir, procure um pronto-atendimento agora ou ligue para o SAMU (192). Isso também vale se você tiver levado uma pancada no rosto.
+Enquanto isso, você pode me dizer seu nome?
