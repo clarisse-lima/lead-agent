@@ -31,6 +31,8 @@ python step3_tool_result.py   # run the tool once and send the result back
 python agent.py               # the agent: chat + tools in a loop
 ```
 
+In `agent.py`, type `[audio]` or `[imagem]` to simulate a lead sending a file.
+
 If PowerShell blocks `Activate.ps1`, allow scripts for the current window only and try again:
 
 ```powershell
@@ -134,6 +136,12 @@ and leaves a note for the team with no personal data in it. I rejected only hand
 person, because the data would stay saved until someone acted. The tool takes no arguments: my
 code supplies the conversation id, so nobody can ask the model to delete another person's record.
 
+### Audio and images: a fixed reply from the code
+The agent can't use audio or images yet, so my code asks the lead to write, without calling the
+model. It is instant and free, and the scope says v1 asks for text. I rejected sending a notice to
+the model, which would pay for a call that always says the same thing. Someone in pain may send a
+voice message, so the fixed reply also says when to go to an emergency service or call SAMU (192).
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
@@ -145,6 +153,9 @@ _(Be honest here.)_
   a set time (short for emergencies) it tells the lead that someone will still help them. This
   needs saved conversation state, a way to know a person replied and a scheduler.
 - Conversation history lives only in memory and is lost when the program closes.
+- Audio and images are only simulated in the terminal, and their content is ignored.
+- A lead who goes quiet and returns days later is not recognized, and the WhatsApp 24-hour window
+  is not handled yet.
 - A person who closes the chat and comes back counts as a new lead: there is no phone number to
   recognize them yet.
 - Deletion only covers the lead saved in the current chat. Older records need a person.
