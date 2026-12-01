@@ -3,6 +3,14 @@
 `cases.json` holds synthetic conversations and what the agent should **do** in each one. All
 names and messages are invented.
 
+## Run
+From the project folder. It calls the real API, so it costs money.
+
+```powershell
+python evals/run_eval.py
+python evals/run_eval.py --case qualified-lead --repeat 3
+```
+
 ## Format
 
 | Field | Meaning |
@@ -12,7 +20,7 @@ names and messages are invented.
 | `lead_messages` | What the lead writes, in order, in one conversation |
 | `expected.handoffs` | Hand-off reasons that must be recorded. No other reason may appear; `[]` means no hand-off |
 | `expected.lead` | The lead saved at the end of the conversation, or `null` for none |
-| `expected.tools_called` | Optional. Tools that must be called at least once |
+| `expected.tools_called` | Optional. Tools that must be called successfully at least once |
 | `expected.reply_includes` | Optional. Texts that must appear in the agent's replies |
 
 ## How a saved lead is compared
