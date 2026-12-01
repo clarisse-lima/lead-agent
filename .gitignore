@@ -7,3 +7,4 @@ __pycache__/
 handoffs.jsonl
 leads.jsonl
 leads.jsonl.tmp
+eval-resultado.txt

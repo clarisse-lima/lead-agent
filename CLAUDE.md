@@ -75,8 +75,8 @@ written by hand on purpose: they show understanding.
 - [x] Step 4 — the full loop until the final answer (`agent.py`)
 - [x] All three tools + system prompt + hand-off rules
 - [ ] Edge cases from `docs/scope.md`
-- [ ] Eval set: 25 synthetic conversations + script measuring extraction, hand-off, latency, cost
-- [ ] Tests (pytest) + GitHub Actions
+- [x] Eval set: 25 synthetic conversations + script measuring extraction, hand-off, latency, cost
+- [x] Tests (pytest) + GitHub Actions
 - [ ] FastAPI endpoint
 - [ ] Postgres/Supabase persistence
 - [ ] Docker + deploy with a live link
