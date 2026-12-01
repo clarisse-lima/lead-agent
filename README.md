@@ -151,6 +151,13 @@ play the lead: it costs more and changes from run to run. The trade-off is that 
 evaluated and a fixed conversation can't adapt to the agent's questions. Because the model varies,
 each case can be repeated and reported as passes out of runs.
 
+### The clock belongs to the code
+Reading an evaluation transcript, I found the agent offering 14:30 "today" late in the evening:
+my calendar blocked past days but not past times, and the case still counted that reply as nothing
+wrong. Now the code removes times that have already passed, using the clinic's time zone (UTC-3),
+because servers usually run on UTC. I rejected telling the model the current time and trusting it
+to filter the list.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
@@ -162,6 +169,9 @@ _(Be honest here.)_
   a set time (short for emergencies) it tells the lead that someone will still help them. This
   needs saved conversation state, a way to know a person replied and a scheduler.
 - Conversation history lives only in memory and is lost when the program closes.
+- The automatic evaluation checks actions and expected facts, so it can miss a wrong promise in a
+  reply. Results can also change with the day and time of the run.
+- The clinic's time zone is fixed in the code.
 - Audio and images are only simulated in the terminal, and their content is ignored.
 - A lead who goes quiet and returns days later is not recognized, and the WhatsApp 24-hour window
   is not handled yet.
