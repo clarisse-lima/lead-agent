@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tools import clinic_now
+import tools  # not "from tools import clinic_now": the evaluation replaces the clock in tools
 
 KNOWLEDGE_FILE = Path(__file__).with_name("knowledge") / "clinic.md"
 
@@ -54,6 +54,6 @@ def build_system_prompt() -> str:
     return (
         f"{RULES}\n"
         # The model has no clock: without this it cannot turn "tomorrow" into a date.
-        f"Today is {clinic_now():%A, %Y-%m-%d}.\n\n"
+        f"Today is {tools.clinic_now():%A, %Y-%m-%d}.\n\n"
         f"<clinic_information>\n{knowledge}</clinic_information>"
     )

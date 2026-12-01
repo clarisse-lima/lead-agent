@@ -1,8 +1,8 @@
 """Run the evaluation cases against the agent and report what it did.
 
 This calls the real API, so it costs money. The agent code is not changed: this
-script watches its model and tool calls from outside and gives it temporary log
-files, so your own leads and hand-offs are never touched.
+script watches its model and tool calls from outside, fixes its clock and gives
+it temporary log files, so your own leads and hand-offs are never touched.
 
     python evals/run_eval.py
     python evals/run_eval.py --case qualified-lead --repeat 3
@@ -16,15 +16,20 @@ import math
 import sys
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the project folder
 
 import agent  # noqa: E402
+import prompts  # noqa: E402
 import tools  # noqa: E402
 
 CASES_FILE = Path(__file__).with_name("cases.json")
+# Every run happens at this moment, so runs from different days can be compared.
+# Monday morning: the whole week is ahead and today still has open slots.
+EVAL_NOW = datetime(2026, 12, 7, 8, 0, tzinfo=tools.CLINIC_TIMEZONE)
 # US$ per million tokens (input, output). Check the pricing page before publishing.
 PRICES = {"claude-sonnet-5-5": (2.00, 10.00)}
 EXACT_FIELDS = {"urgency", "consent"}  # the other lead fields are free text
@@ -104,6 +109,18 @@ def read_lines(path: Path) -> list:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
+@contextlib.contextmanager
+def fixed_clock(moment: datetime):
+    """Make the agent believe it is `moment`, in the calendar and in the system prompt."""
+    real_clock, real_prompt = tools.clinic_now, agent.SYSTEM_PROMPT
+    tools.clinic_now = lambda: moment
+    try:
+        agent.SYSTEM_PROMPT = prompts.build_system_prompt()  # it holds today's date
+        yield
+    finally:
+        tools.clinic_now, agent.SYSTEM_PROMPT = real_clock, real_prompt
+
+
 def run_case(case: dict) -> dict:
     """Play one conversation with temporary log files and record what happened."""
     observed = {
@@ -127,7 +144,7 @@ def run_case(case: dict) -> dict:
         observed["tool_calls"].append((name, is_error))
         return output, is_error
 
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as folder, fixed_clock(EVAL_NOW):
         tools.LEADS_LOG = Path(folder) / "leads.jsonl"
         tools.HANDOFF_LOG = Path(folder) / "handoffs.jsonl"
         agent.call_model, agent.run_tool = watched_call_model, watched_run_tool
@@ -219,7 +236,8 @@ def main(argv: list | None = None) -> int:
         parser.error("--repeat must be at least 1")
 
     sys.stdout.reconfigure(errors="replace")  # an emoji must not crash a saved report
-    print(f"Running {len(cases)} case(s) x {args.repeat} with {agent.MODEL} (real API)\n")
+    print(f"Running {len(cases)} case(s) x {args.repeat} with {agent.MODEL} (real API)")
+    print(f"Clinic clock fixed at {EVAL_NOW:%A %Y-%m-%d %H:%M}\n")
 
     results = []
     for case in cases:

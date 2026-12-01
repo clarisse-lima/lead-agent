@@ -11,6 +11,9 @@ python evals/run_eval.py
 python evals/run_eval.py --case qualified-lead --repeat 3
 ```
 
+The agent always believes it is **Monday 2026-12-07, 08:00** at the clinic (`EVAL_NOW` in
+`run_eval.py`), so "today", "Friday" and the open slots mean the same in every run.
+
 ## Format
 
 | Field | Meaning |
