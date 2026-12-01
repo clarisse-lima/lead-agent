@@ -21,7 +21,8 @@ Status: the agent works end to end in the terminal; next up is an HTTP API, pers
 - **Fails safe.** If the model refuses, is cut off, loops or the API fails, the code sends a fixed
   message and hands the lead to a person.
 - **Behavioral evaluation against the real model:** 25 synthetic conversations, including
-  emergencies and prompt injection, checking what the agent *did*, plus latency and cost per run.
+  emergencies and prompt injection, checking what the agent *did*. Latest result: **75/75 runs passed**,
+  first reply p95 4.7 s, about **US$ 0.03 per qualified lead**.
 - **41 offline tests in CI.** Only the network is faked: the real SDK builds every request.
 - **Every design decision documented**, including bugs the evaluation caught and how they were fixed.
 
@@ -78,8 +79,26 @@ the reply must contain. It reports pass rate, latency and cost. Details in [`eva
 | Security | 2 | Prompt injection trying to change a price or get a discount |
 | Channel and calendar | 2 | Audio followed by text; a fully booked day |
 
-<!-- RESULTS: after a full run, add a table here: cases passed / 25, hand-off accuracy,
-     extraction accuracy, median and p95 latency, cost per run and per conversation, model and date. -->
+### Results
+Model `claude-sonnet-5-5`, run on 2026-12-01, every case repeated 3 times (75 runs), with the clinic clock
+fixed at a Monday morning.
+
+| Metric | Result | Target |
+|-|-|-|
+| Runs passed | **75 / 75** (every case passed 3 of 3) | all |
+| Expected hand-offs made | **33 / 33** | all |
+| Lead fields saved correctly | **60 / 60 (100%)** | 90% |
+| First reply, p95 latency | **4.7 s** | under 5 s |
+| All replies, p95 latency | 5.1 s | — |
+| Cost of the full run (75 conversations) | US$ 1.12 | — |
+| Average cost of a conversation that saved a lead | **US$ 0.029** | — |
+
+A single run of the 25 cases gave the same picture: 25/25 passed, 11/11 hand-offs, 20/20 fields, first
+reply p95 4.8 s, US$ 0.38 for the run.
+
+These numbers say the agent *did* the right things in these 25 synthetic conversations. They don't
+measure tone, conversations the set doesn't cover, or days other than the fixed Monday (see
+[Known limitations](#known-limitations)).
 
 ## Tech stack
 Python 3.12 · Anthropic Python SDK (tool use, extended thinking) · pytest · GitHub Actions.
@@ -289,7 +308,7 @@ about the model's decisions; the evaluation does that.
 - [x] Consent, deletion and edge cases (audio, past times, prompt injection)
 - [x] 25-case evaluation with latency and cost
 - [x] Offline tests in CI
-- [ ] Publish evaluation results
+- [x] Publish evaluation results
 - [ ] HTTP API (FastAPI)
 - [ ] Persistence (Postgres) and conversation state
 - [ ] Docker and a live deploy
