@@ -164,6 +164,10 @@ wrong. Now the code removes times that have already passed, using the clinic's t
 because servers usually run on UTC. I rejected telling the model the current time and trusting it
 to filter the list.
 
+The evaluation fixes that clock at a Monday morning, so "today", "Friday" and the open slots mean
+the same in every run. It replaces the clock from outside, only while a case runs. I rejected an
+environment variable that fakes the time, because one left on in a server would offer wrong slots.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
@@ -176,7 +180,7 @@ _(Be honest here.)_
   needs saved conversation state, a way to know a person replied and a scheduler.
 - Conversation history lives only in memory and is lost when the program closes.
 - The automatic evaluation checks actions and expected facts, so it can miss a wrong promise in a
-  reply. Results can also change with the day and time of the run.
+  reply. It always runs on the same Monday morning, so other days and times are not evaluated.
 - The clinic's time zone is fixed in the code.
 - Audio and images are only simulated in the terminal, and their content is ignored.
 - A lead who goes quiet and returns days later is not recognized, and the WhatsApp 24-hour window
