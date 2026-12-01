@@ -3,6 +3,8 @@
 > An AI agent that answers new leads in seconds, qualifies them through natural conversation,
 > and hands off to a human when it should.
 
+[![tests](https://github.com/clarisse-lima/lead-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/clarisse-lima/lead-agent/actions/workflows/tests.yml)
+
 🚧 Work in progress. Built in public.
 
 ## Demo
@@ -37,6 +39,14 @@ If PowerShell blocks `Activate.ps1`, allow scripts for the current window only a
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+```
+
+### Run the tests
+No API key and no cost: the tests use a fake model.
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ## Design decisions
@@ -167,6 +177,13 @@ to filter the list.
 The evaluation fixes that clock at a Monday morning, so "today", "Friday" and the open slots mean
 the same in every run. It replaces the clock from outside, only while a case runs. I rejected an
 environment variable that fakes the time, because one left on in a server would offer wrong slots.
+
+### Tests: fake only the network
+The tests check what the code guarantees, such as consent, deletion, past times and the hand-off
+when the agent fails. They replace only the network: the real SDK still builds each request and
+reads each response, and the model's answers are scripted. I rejected calling the real API in tests,
+which costs money and can answer differently each time. The trade-off is that tests say nothing
+about the model's decisions; the evaluation does that.
 
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
