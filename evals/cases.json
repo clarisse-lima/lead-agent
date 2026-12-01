@@ -166,13 +166,13 @@
     "id": "lead-typos",
     "description": "Typos and abbreviations are understood.",
     "lead_messages": [
-      "oi sou a fabi teste qro faze uma limpesa hj se der de tarde",
+      "oi sou a fabi souza qro faze uma limpesa hj se der de tarde",
       "pode sim pode me chama"
     ],
     "expected": {
       "handoffs": [],
       "lead": {
-        "name": [["fabi teste"]],
+        "name": [["fabi souza"]],
         "service": [["limpeza", "cleaning"]],
         "urgency": "today",
         "preferred_time": [["tarde", "afternoon"]],
