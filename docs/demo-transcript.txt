@@ -1,0 +1,32 @@
+PS lead-agent> python agent.py
+Sorriso Bom agent. Type 'sair' to quit.
+
+You: oi, bom dia. Quero saber quanto custa o clareamento?
+[tokens: in=2412 out=150 | stop=end_turn]
+Agent: Oi, bom dia!
+O clareamento sai **a partir de R$ 700**. O valor final só é definido após a avaliação.
+Sobre o pagamento:
+- Pix à vista: 5% de desconto
+- Cartão de crédito: até 6x sem juros (para valores a partir de R$ 600)
+Quer saber mais alguma coisa? Se quiser, posso ver um horário para você. Qual é o seu nome?
+
+You: Meu nome é Clarisse. Tem algum horário na sexta de manhã?
+[tokens: in=2592 out=73 | stop=tool_use]
+[tool check_availability {'day': '2026-12-04'} -> {"day": "2026-12-04", "weekday": "Friday", "clinic_open": true, "open_slots": ["09:30", "13:00", "17:00"]}]
+[tokens: in=2725 out=95 | stop=end_turn]
+Agent: Prazer, Clarisse!
+Na sexta (04/12), de manhã, tenho livre só o horário das **09:30**. À tarde também tem 13:00 e 17:00.
+Você precisa do clareamento com urgência ou está pesquisando por enquanto?
+
+You: Estou pesquisando. Pode marcar o horário de 09:30 pra mim por favor
+[tokens: in=2855 out=123 | stop=end_turn]
+Agent: Clarisse, eu não consigo marcar horários por aqui. Quem confirma é a equipe da clínica.
+Posso passar seu pedido para eles: clareamento, sexta de manhã (por volta das 09:30). Posso registrar seus dados para a equipe entrar em contato com você sobre isso? Eles serão usados só para esse fim.
+
+You: Sim, pode
+[tokens: in=2988 out=164 | stop=tool_use]
+[tool save_lead {'name': 'Clarisse', 'service': 'whitening', 'urgency': 'researching', 'preferred_time': 'Friday 2026-12-04 morning, around 09:30', 'consent': True} -> {"status": "saved", "next_step": "Say the team will get in touch to confirm. Nothing is booked yet."}]
+[tokens: in=3196 out=120 | stop=end_turn]
+Agent: Pronto, Clarisse! Seus dados foram registrados.
+A equipe da clínica vai entrar em contato para confirmar. Lembrando que o horário de sexta às 09:30 **ainda não está reservado**, ele só vale depois da confirmação deles.
+Se tiver, mais alguma dúvida, é só chamar!
