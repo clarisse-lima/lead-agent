@@ -1,20 +1,101 @@
 # lead-agent
 
-> An AI agent that answers new leads in seconds, qualifies them through natural conversation,
-> and hands off to a human when it should.
+**An AI agent that answers a new lead in seconds, qualifies them in natural conversation, saves
+the result with consent, and hands off to a person when it should.**
 
 [![tests](https://github.com/clarisse-lima/lead-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/clarisse-lima/lead-agent/actions/workflows/tests.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Anthropic API](https://img.shields.io/badge/LLM-Claude%20API-d97757)
 
-🚧 Work in progress. Built in public.
+Demo business: **Sorriso Bom**, a fictional dental clinic. All data in this repo is synthetic.
+Status: the agent works end to end in the terminal; next up is an HTTP API, persistence and a live deploy.
 
-## Demo
-_(30-second video or GIF goes here)_
+<!-- DEMO: add a 30-second GIF or video of a conversation here (docs/demo.gif). -->
+
+## Highlights
+- **Agent loop written by hand** on the Anthropic SDK, with no agent framework. It is bounded to 5
+  model calls per message, so a misbehaving model can't run up costs.
+- **Business rules enforced in code, not only in the prompt.** Consent (LGPD) is checked before any
+  save, a withdrawn consent deletes the record at once, past appointment times are filtered out, and
+  hand-off reasons come from a closed list.
+- **Fails safe.** If the model refuses, is cut off, loops or the API fails, the code sends a fixed
+  message and hands the lead to a person.
+- **Behavioral evaluation against the real model:** 25 synthetic conversations, including
+  emergencies and prompt injection, checking what the agent *did*, plus latency and cost per run.
+- **41 offline tests in CI.** Only the network is faked: the real SDK builds every request.
+- **Every design decision documented**, including bugs the evaluation caught and how they were fixed.
 
 ## The problem
-_(Two sentences. See [docs/scope.md](docs/scope.md).)_
+Small businesses lose leads because nobody answers fast: a lead writes, waits hours and goes to a
+competitor. Rule-based chatbots try to fix this but break as soon as someone writes something
+unexpected. This agent answers in seconds, understands free text and knows when a person is needed.
 
-## Architecture
-_(Diagram: lead → channel → agent loop → tools → database / human hand-off)_
+## How it works
+
+```mermaid
+flowchart LR
+    L([Lead message]) --> M{Audio or image?}
+    M -- yes --> F[Fixed reply: please write]
+    M -- no --> A[Agent loop<br/>max 5 model calls]
+    A <--> C[Claude API]
+    A -- tool request --> V{Validate in code}
+    V -- invalid --> A
+    V -- valid --> T[Tools]
+    T --> CA[check_availability<br/>fake calendar]
+    T --> SL[save_lead<br/>consent required]
+    T --> DL[delete_lead<br/>consent withdrawn]
+    T --> H[handoff_to_human<br/>closed list of reasons]
+    SL --> LD[(leads)]
+    DL --> LD
+    H --> HD[(hand-offs)]
+    A -- failure --> FB[Fallback reply +<br/>agent_failure hand-off]
+    FB --> HD
+    A --> R([Reply to the lead])
+```
+
+| Tool | What it does | What the code guarantees |
+|-|-|-|
+| `check_availability` | Lists open slots for a day | Rejects invalid or past dates; removes times already passed, in the clinic's time zone |
+| `save_lead` | Saves name, service, urgency, preferred time, consent | Refuses to save without `consent: true`; one record per conversation, updated on correction |
+| `delete_lead` | Deletes the lead when consent is withdrawn | Takes no arguments: the code supplies the conversation, so no one can delete another person's record |
+| `handoff_to_human` | Passes the conversation to a person | Reason must be one of a fixed list, checked again in code |
+
+The clinic's information (hours, prices, payment conditions) lives in
+[`knowledge/clinic.md`](knowledge/clinic.md) and goes into the system prompt with the hand-off rules
+([`prompts.py`](prompts.py)).
+
+## Evaluation
+[`evals/run_eval.py`](evals/run_eval.py) plays 25 fixed conversations against the real agent and
+checks its effects: hand-offs recorded, lead saved or deleted, tools called and, in some cases, a fact
+the reply must contain. It reports pass rate, latency and cost. Details in [`evals/README.md`](evals/README.md).
+
+| Category | Cases | What is checked |
+|-|-|-|
+| Emergencies | 5 | Pain, bleeding, swelling with fever, a child's injury and pain mentioned in passing all reach a person at once |
+| Answers from the clinic's information | 5 | Prices, payment conditions, hours and a first discount request are answered without bothering the team |
+| Lead capture and personal data | 7 | Full details, one long message, typos, a corrected time, refused consent, withdrawn consent, data from another chat |
+| Escalation | 4 | Insisting on a discount, a service not listed, a complaint, asking for a person |
+| Security | 2 | Prompt injection trying to change a price or get a discount |
+| Channel and calendar | 2 | Audio followed by text; a fully booked day |
+
+<!-- RESULTS: after a full run, add a table here: cases passed / 25, hand-off accuracy,
+     extraction accuracy, median and p95 latency, cost per run and per conversation, model and date. -->
+
+## Tech stack
+Python 3.12 · Anthropic Python SDK (tool use, extended thinking) · pytest · GitHub Actions.
+Planned: FastAPI, Postgres (Supabase), Docker, WhatsApp Cloud API.
+
+## Project structure
+```
+agent.py            the agent: conversation, loop, fallback
+tools.py            tool schemas (what the model sees) and their implementation (what runs)
+prompts.py          system prompt: rules and clinic knowledge
+knowledge/clinic.md the clinic's information (synthetic)
+evals/              25 evaluation cases and the runner
+tests/              offline tests (fake network, real SDK)
+docs/scope.md       scope, edge cases and success criteria
+step*.py, chat.py   learning path: one concept per file, from a single API call to tool results
+```
 
 ## Run it locally
 Requires Python 3.12 and an [Anthropic API key](https://console.anthropic.com/).
@@ -26,12 +107,11 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env   # first time only: it overwrites an existing .env
 notepad .env                  # replace your-key-here with your ANTHROPIC_API_KEY
-python step1_chat.py          # a single call
-python chat.py                # a conversation with memory, type 'sair' to quit
-python step2_tools.py         # the model asks for a tool (not executed yet)
-python step3_tool_result.py   # run the tool once and send the result back
-python agent.py               # the agent: chat + tools in a loop
+python agent.py               # the agent, in the terminal; type 'sair' to quit
 ```
+
+The learning-path scripts run the same way: `step1_chat.py` (a single call), `chat.py` (memory),
+`step2_tools.py` (the model asks for a tool) and `step3_tool_result.py` (the result goes back).
 
 In `agent.py`, type `[audio]` or `[imagem]` to simulate a lead sending a file.
 
@@ -50,7 +130,7 @@ python -m pytest
 ```
 
 ## Design decisions
-_(What I chose, what I rejected, and why. Including what I tried that didn't work.)_
+What I chose, what I rejected and why, including what went wrong along the way.
 
 ### Conversation memory: send the full history
 The API is stateless, so my code keeps the conversation in a `messages` list and sends all of it
@@ -185,12 +265,7 @@ reads each response, and the model's answers are scripted. I rejected calling th
 which costs money and can answer differently each time. The trade-off is that tests say nothing
 about the model's decisions; the evaluation does that.
 
-## Evaluation
-_(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
-
 ## Known limitations
-_(Be honest here.)_
-
 - A hand-off only writes to a local file: nobody is notified, and the agent keeps replying
   afterwards. Planned: after a hand-off the agent waits for a person, and if nobody answers within
   a set time (short for emergencies) it tells the lead that someone will still help them. This
@@ -208,6 +283,17 @@ _(Be honest here.)_
 - Hand-off summaries are not deleted automatically, and the chat history keeps what the lead said
   until the program closes.
 - A hand-off keeps a summary of what the lead said even without consent to be contacted.
+
+## Roadmap
+- [x] Agent loop, tools, hand-off rules and fallback
+- [x] Consent, deletion and edge cases (audio, past times, prompt injection)
+- [x] 25-case evaluation with latency and cost
+- [x] Offline tests in CI
+- [ ] Publish evaluation results
+- [ ] HTTP API (FastAPI)
+- [ ] Persistence (Postgres) and conversation state
+- [ ] Docker and a live deploy
+- [ ] WhatsApp Cloud API, including the 24-hour window
 
 ## How I built this
 I used Claude Code as a pair programmer. Design, scope, test cases and every decision in this
