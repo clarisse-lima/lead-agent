@@ -1,8 +1,12 @@
 """Tools of the agent: what the model is told, and the code that actually runs."""
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+# The clinic is in Brazil (UTC-3, no daylight saving). Servers usually run on UTC,
+# so "today" and "now" must not depend on the machine's time zone.
+CLINIC_TIMEZONE = timezone(timedelta(hours=-3))
 
 # Saved leads and conversations waiting for a person, one JSON object per line.
 # Both hold personal data, so they stay out of git.
@@ -54,18 +58,27 @@ CHECK_AVAILABILITY = {
 }
 
 
+def clinic_now() -> datetime:
+    return datetime.now(CLINIC_TIMEZONE)
+
+
 def check_availability(day: str) -> dict:
     """Return the open slots for a day. Raises ValueError for an unusable date."""
     requested = date.fromisoformat(day)  # ValueError if it is not a real date
-    if requested < date.today():
+    now = clinic_now()
+    if requested < now.date():
         raise ValueError(f"{day} is in the past")
 
     weekday = requested.weekday()
+    slots = OPEN_SLOTS.get(weekday, [])
+    if requested == now.date():  # today: drop the times that are already gone
+        slots = [slot for slot in slots if slot > f"{now:%H:%M}"]
+
     return {
         "day": day,
         "weekday": f"{requested:%A}",
         "clinic_open": weekday in OPEN_SLOTS,
-        "open_slots": OPEN_SLOTS.get(weekday, []),
+        "open_slots": slots,
     }
 
 
