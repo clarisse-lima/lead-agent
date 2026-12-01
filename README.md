@@ -142,6 +142,15 @@ model. It is instant and free, and the scope says v1 asks for text. I rejected s
 the model, which would pay for a call that always says the same thing. Someone in pain may send a
 voice message, so the fixed reply also says when to go to an emergency service or call SAMU (192).
 
+### Evaluation: check what the agent did
+`evals/run_eval.py` plays fixed lead messages against the real agent and checks its effects: the
+lead saved or deleted, the hand-offs recorded, the tools called and, in a few cases, a fact the
+reply must contain. It also reports latency and cost. It watches the agent from outside, so the
+code being measured is the code I run. I rejected using a second model to judge the replies or to
+play the lead: it costs more and changes from run to run. The trade-off is that tone is not
+evaluated and a fixed conversation can't adapt to the agent's questions. Because the model varies,
+each case can be repeated and reported as passes out of runs.
+
 ## Evaluation
 _(Results on the synthetic conversation set: extraction accuracy, hand-off accuracy, latency, cost.)_
 
