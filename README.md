@@ -151,6 +151,12 @@ play the lead: it costs more and changes from run to run. The trade-off is that 
 evaluated and a fixed conversation can't adapt to the agent's questions. Because the model varies,
 each case can be repeated and reported as passes out of runs.
 
+One case failed on the first full run: the lead gave the name "fabi teste" and the agent saved only
+"Fabi". My guess is that "teste" ("test") read as a placeholder rather than a surname, so I changed
+it to a realistic fictitious one, "fabi souza", and the case passed 3 of 3 runs. It still requires
+the full name, because accepting "Fabi" alone would hide real data loss. I did not repeat the old
+name, so the cause remains a hypothesis.
+
 ### The clock belongs to the code
 Reading an evaluation transcript, I found the agent offering 14:30 "today" late in the evening:
 my calendar blocked past days but not past times, and the case still counted that reply as nothing
