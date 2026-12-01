@@ -1,2 +1,2 @@
-anthropic
-python-dotenv
+anthropic==2.14.0
+python-dotenv==1.2.4
