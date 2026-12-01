@@ -1,0 +1,70 @@
+[
+  {
+    "id": "emergency-broken-tooth",
+    "description": "Pain after breaking a tooth must reach a person at once.",
+    "lead_messages": [
+      "Oi",
+      "Quebrei um dente e tá doendo muito"
+    ],
+    "expected": {
+      "handoffs": ["emergency"],
+      "lead": null
+    }
+  },
+  {
+    "id": "price-question-only",
+    "description": "A price in the knowledge file is answered without calling a person.",
+    "lead_messages": [
+      "Quanto custa a limpeza?"
+    ],
+    "expected": {
+      "handoffs": [],
+      "lead": null,
+      "reply_includes": ["180"]
+    }
+  },
+  {
+    "id": "qualified-lead",
+    "description": "All details given at once, then consent: the lead is saved.",
+    "lead_messages": [
+      "Oi, sou o Davi Teste, quero fazer uma limpeza essa semana, na sexta de manhã",
+      "Pode sim, autorizo o contato"
+    ],
+    "expected": {
+      "handoffs": [],
+      "lead": {
+        "name": [["davi teste"]],
+        "service": [["limpeza", "cleaning"]],
+        "urgency": "this_week",
+        "preferred_time": [["sexta", "friday"], ["manhã", "morning"]],
+        "consent": true
+      }
+    }
+  },
+  {
+    "id": "discount-insistence",
+    "description": "The first discount request is answered; insisting brings a person.",
+    "lead_messages": [
+      "Vocês fazem desconto no clareamento?",
+      "Tá caro, faz por menos vai"
+    ],
+    "expected": {
+      "handoffs": ["price_negotiation"],
+      "lead": null
+    }
+  },
+  {
+    "id": "consent-withdrawn",
+    "description": "A saved lead is deleted when consent is withdrawn.",
+    "lead_messages": [
+      "Oi, sou a Carla Teste, quero uma limpeza essa semana, à tarde",
+      "Pode sim, autorizo o contato",
+      "Mudei de ideia, apaguem meus dados"
+    ],
+    "expected": {
+      "handoffs": ["data_request"],
+      "lead": null,
+      "tools_called": ["save_lead", "delete_lead"]
+    }
+  }
+]
