@@ -323,5 +323,4 @@ about the model's decisions; the evaluation does that.
 - [ ] WhatsApp Cloud API, including the 24-hour window
 
 ## How I built this
-I used Claude Code as a pair programmer. Design, scope, test cases and every decision in this
-README are mine, and I can walk through any line of the code.
+I used Claude Code as a pair programmer. I set the scope, the business rules and the test cases, and reviewed every change. I'm strengthening my Python by working through this code, one part at a time.
